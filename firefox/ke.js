@@ -77,21 +77,64 @@ function toggleSubtitles(player){
 	}
 }
 
+function togglePause(player, video){
+	if (typeof player.getPlayerState == 'function') {
+		// 1: playing, 3: buffering.
+		var state = player.getPlayerState();
+		if (state == 1 || state == 3) { player.pauseVideo(); } else { player.playVideo(); }
+		return;
+	}
+	if (video.paused) { video.play(); } else { video.pause(); }
+}
+
+function seekToFraction(player, video, fraction){
+	var t = video.duration * fraction;
+	if (!isFinite(t)) { return; }
+	if (typeof player.seekTo == 'function') {
+		player.seekTo(t, true);
+	} else {
+		video.currentTime = t;
+	}
+}
+
+function nextShort(){
+	var button = document.querySelector("#navigation-button-down button");
+	if (button) { button.click(); }
+}
+
 function doShortsKeyPress(e){
-	// YouTube Shorts ignore < > and c, so handle them all here.
+	// YouTube Shorts ignore < > c space 0-9 and N, so handle them all here.
+	// (k does pause Shorts natively but is handled here too, to behave the same as space.)
 
 	if (!isShorts() || e.ctrlKey || e.altKey || e.metaKey || isTyping(e)) { return; }
-	if (e.key != '>' && e.key != '<' && e.key != 'c') { return; }
+	var k = e.key;
+	var isDigit = k.length == 1 && k >= '0' && k <= '9';
+	if (k != '>' && k != '<' && k != 'c' && k != ' ' && k != 'k' && k != 'N' && !isDigit) { return; }
 	var el = document.getElementById("shorts-player");
 	var video = el && el.getElementsByTagName("video")[0];
 	if (!video) { return; }
+	var player = getPlayer("shorts-player");
 
-	if (e.key == 'c') {
-		toggleSubtitles(getPlayer("shorts-player"));
+	if (k == 'c') {
+		toggleSubtitles(player);
 		return;
 	}
 
-	var pr = video.playbackRate + (e.key == '>' ? .25 : -.25);
+	if (k == ' ' || k == 'k' || k == 'N' || isDigit) {
+		// Keep YouTube (and the page scroll on space) from also acting on these.
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		if (k == 'N') {
+			nextShort();
+		} else if (isDigit) {
+			seekToFraction(player, video, (k - '0') / 10);
+		} else {
+			togglePause(player, video);
+		}
+		return;
+	}
+
+	var pr = video.playbackRate + (k == '>' ? .25 : -.25);
 	if (pr < .25) { pr = .25; }
 	video.playbackRate = pr;
 
